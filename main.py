@@ -55,3 +55,20 @@ def get_summary(meter_id: str):
         "average_kw": round(avg_kw, 2),
         "peak_kw": max_kw,
     }
+HIGH_USAGE_KW = 5.0
+
+
+@app.get("/alerts")
+def get_alerts(limit_kw: float = HIGH_USAGE_KW):
+    rows = db.execute(
+        "SELECT id, meter_id, ts, kw FROM readings WHERE kw > ? ORDER BY ts",
+        (limit_kw,),
+    ).fetchall()
+    return {
+        "limit_kw": limit_kw,
+        "alert_count": len(rows),
+        "alerts": [
+            {"id": r[0], "meter_id": r[1], "ts": r[2], "kw": r[3]}
+            for r in rows
+        ],
+    }
