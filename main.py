@@ -1,4 +1,4 @@
-from fastapi import FastAPI
+from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel
 import sqlite3
 
@@ -29,3 +29,29 @@ def add_reading(r: Reading):
     )
     db.commit()
     return {"status": "saved"}
+@app.get("/readings/{meter_id}")
+def get_readings(meter_id: str):
+    rows = db.execute(
+        "SELECT id, meter_id, ts, kw FROM readings WHERE meter_id = ? ORDER BY ts",
+        (meter_id,),
+    ).fetchall()
+    return [
+        {"id": r[0], "meter_id": r[1], "ts": r[2], "kw": r[3]}
+        for r in rows
+    ]
+
+
+@app.get("/meters/{meter_id}/summary")
+def get_summary(meter_id: str):
+    count, avg_kw, max_kw = db.execute(
+        "SELECT COUNT(*), AVG(kw), MAX(kw) FROM readings WHERE meter_id = ?",
+        (meter_id,),
+    ).fetchone()
+    if count == 0:
+        raise HTTPException(status_code=404, detail="Meter not found")
+    return {
+        "meter_id": meter_id,
+        "total_readings": count,
+        "average_kw": round(avg_kw, 2),
+        "peak_kw": max_kw,
+    }
